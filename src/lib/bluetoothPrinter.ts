@@ -705,6 +705,9 @@ export async function printBluetoothXZReport(summary: any, isZRead: boolean, ter
     payload.push(...encoder.encode(formatKeyValueLine('Service Chg:', formatPHP(summary.serviceChargeTotal), 32) + '\n'));
   }
   payload.push(...encoder.encode(formatKeyValueLine('Tx Count:', String(summary.transactionCount), 32) + '\n'));
+  if (Number(summary.voidCount || 0) > 0) {
+    payload.push(...encoder.encode(formatKeyValueLine('Voids:', `${summary.voidCount} (${formatPHP(Number(summary.voidAmount || 0))})`, 32) + '\n'));
+  }
   payload.push(...BOLD_ON);
   payload.push(...encoder.encode(formatKeyValueLine('Net Due / Paid:', formatPHP(totalPayments), 32) + '\n'));
   payload.push(...BOLD_OFF);
