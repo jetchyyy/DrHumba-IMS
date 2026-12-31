@@ -103,6 +103,9 @@ interface AddOnRecord {
   unit_label: string;
   is_active: boolean;
   sort_order: number;
+  // Set only on Time & Attendance tiers
+  included_staff?: number | null;
+  extra_staff_price?: number | null;
 }
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -691,6 +694,11 @@ export const SuperAdminDashboard: React.FC = () => {
       showError('Add-on needs a name and a price of 0 or more.');
       return;
     }
+    const isTeamTier = addOn.included_staff != null;
+    if (isTeamTier && (!Number.isInteger(addOn.included_staff) || addOn.included_staff! < 1 || !((addOn.extra_staff_price ?? 0) >= 0))) {
+      showError('Included staff must be a whole number of 1 or more, and the extra staff price 0 or more.');
+      return;
+    }
     setSavingAddOnId(addOn.id);
     try {
       const { error } = await supabase
@@ -701,6 +709,7 @@ export const SuperAdminDashboard: React.FC = () => {
           monthly_price: addOn.monthly_price,
           unit_label: addOn.unit_label.trim(),
           is_active: addOn.is_active,
+          ...(isTeamTier && { included_staff: addOn.included_staff, extra_staff_price: addOn.extra_staff_price }),
           updated_at: new Date().toISOString(),
         })
         .eq('id', addOn.id);
@@ -1351,7 +1360,7 @@ export const SuperAdminDashboard: React.FC = () => {
             <div className="border-t border-[#DCE1E8] pt-6 space-y-4">
               <div>
                 <h2 className="text-base font-odyssey-display font-bold tracking-tight text-[#152839] uppercase">Add-ons</h2>
-                <p className="text-[10px] text-[#5F6A7C] font-semibold uppercase tracking-wider mt-1">Extra branches and staff sold on top of a plan. Shown on the landing page when active.</p>
+                <p className="text-[10px] text-[#5F6A7C] font-semibold uppercase tracking-wider mt-1">Extra branches, extra staff and Time &amp; Attendance tiers. Shown on the landing page when active.</p>
               </div>
               {addOns.length === 0 ? (
                 <p className="text-[#5F6A7C] text-xs">No add-ons found. Run the subscription_addons migration.</p>
@@ -1387,6 +1396,18 @@ export const SuperAdminDashboard: React.FC = () => {
                             <Input value={addOn.unit_label} onChange={(e) => updateAddOnDraft(addOn.id, { unit_label: e.target.value })} className="bg-white border-[#DCE1E8]" />
                           </div>
                         </div>
+                        {addOn.included_staff != null && (
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-bold uppercase tracking-wider text-[#45546A]">Staff Included</Label>
+                              <Input type="number" min={1} step={1} value={addOn.included_staff} onChange={(e) => updateAddOnDraft(addOn.id, { included_staff: Number(e.target.value) })} className="bg-white border-[#DCE1E8]" />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs font-bold uppercase tracking-wider text-[#45546A]">Per Extra Staff (PHP)</Label>
+                              <Input type="number" min={0} value={addOn.extra_staff_price ?? 0} onChange={(e) => updateAddOnDraft(addOn.id, { extra_staff_price: Number(e.target.value) })} className="bg-white border-[#DCE1E8]" />
+                            </div>
+                          </div>
+                        )}
                         <div className="flex justify-end">
                           <Button onClick={() => handleSaveAddOn(addOn)} disabled={savingAddOnId === addOn.id} className="bg-[#152839] hover:bg-[#1f3a52] text-[#F9F8F3] font-bold h-9">
                             {savingAddOnId === addOn.id ? 'Saving...' : 'Save Add-on'}

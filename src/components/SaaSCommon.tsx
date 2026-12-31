@@ -4,6 +4,7 @@ import { Card, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { ExclamationTriangleIcon as ShieldAlert } from '@radix-ui/react-icons';
 import { OdysseyHeader, OdysseyFooter } from './odyssey/OdysseyChrome';
+import { ODYSSEY_LINKS } from './odyssey/brand';
 import { ReceiptText, ArrowRightLeft, ChartColumn, Users, Check, ShieldCheck, WifiOff, Store, ArrowRight, Plus } from 'lucide-react';
 
 // 1. Tenant Suspended Screen
@@ -163,7 +164,6 @@ export const SaaSLandingPage: React.FC = () => {
       const { data, error } = await supabase
         .from('subscription_addons')
         .select('*')
-        .eq('is_active', true)
         .order('sort_order');
       if (!error && data) setDbAddOns(data);
     };
@@ -247,13 +247,31 @@ export const SaaSLandingPage: React.FC = () => {
     { id: 'extra_branch', name: 'Extra Branch Location', description: 'Open another branch on your current plan, with its own stock, sales and reports.', monthly_price: 499, unit_label: 'per branch / month' },
     { id: 'extra_staff', name: 'Extra Staff Account', description: 'Add another cashier, manager or kitchen login with its own role and permissions.', monthly_price: 99, unit_label: 'per account / month' },
   ];
-  const addOns = (dbAddOns ?? fallbackAddOns).map((a) => ({
+  // Rows with included_staff are Time & Attendance tiers, not plan add-ons.
+  const addOns = (dbAddOns ?? fallbackAddOns).filter((a) => a.is_active !== false && a.included_staff == null).map((a) => ({
     name: a.name,
     desc: a.description,
     price: `₱${Number(a.monthly_price).toLocaleString()}`,
     unit: a.unit_label,
     icon: a.id === 'extra_branch' ? Store : a.id === 'extra_staff' ? Users : Plus,
   }));
+
+  const fallbackTeamTiers = [
+    { id: 'workforce_15', name: 'Team 15', description: 'For a single shop or a small crew.', monthly_price: 499, included_staff: 15, extra_staff_price: 39 },
+    { id: 'workforce_40', name: 'Team 40', description: 'For busy stores running several shifts.', monthly_price: 999, included_staff: 40, extra_staff_price: 29 },
+    { id: 'workforce_100', name: 'Team 100', description: 'For larger teams across branches.', monthly_price: 1999, included_staff: 100, extra_staff_price: 19 },
+  ];
+  // Fall back only when the tiers are missing, so hiding them all in Super Admin hides the section.
+  const dbTeamTiers = (dbAddOns ?? []).filter((a) => a.included_staff != null);
+  const teamTiers = (dbTeamTiers.length > 0 ? dbTeamTiers : fallbackTeamTiers).filter((t) => t.is_active !== false);
+  const teamFeatures = [
+    'Time in and time out by phone or shared tablet',
+    'Branch location check on phone clock-ins',
+    'Shift schedules and leave requests',
+    'Late, undertime and overtime totals',
+    'Payroll-ready timesheets you can export',
+    'Staff can use a PIN, no login account needed',
+  ];
 
   const coreFeatures = [
     { title: 'Sales and checkout', desc: 'A cashier screen that keeps recording sales when the internet drops, and deducts ingredients by recipe.', icon: ReceiptText },
@@ -474,6 +492,55 @@ export const SaaSLandingPage: React.FC = () => {
               Adding a lot? Upgrading to the next plan is often cheaper and unlocks more features.{' '}
               <button onClick={goApply} className="font-semibold text-[#152839] underline underline-offset-2 hover:text-[#B8470A]">Talk to us</button>
             </p>
+          </div>
+          )}
+
+          {/* Time & Attendance: priced by team size, with or without an inventory plan */}
+          {teamTiers.length > 0 && (
+          <div id="time-attendance" className="mt-14 pt-14 border-t border-[#DCE1E8] scroll-mt-16">
+            <div className="max-w-2xl mb-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#B8470A]">Time &amp; Attendance</p>
+              <h3 className="font-odyssey-display font-medium text-[22px] leading-[30px] mt-2">Time in, time out and payroll-ready hours.</h3>
+              <p className="text-[15px] leading-[24px] text-[#45546A] mt-2">Add it to any paid plan, or use it on its own. Every team size gets the same features.</p>
+            </div>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-2.5 mb-8">
+              {teamFeatures.map((feat) => (
+                <li key={feat} className="flex items-start gap-2 text-sm leading-[22px] text-[#45546A]">
+                  <Check className="w-4 h-4 mt-[3px] shrink-0 text-[#152839]" strokeWidth={2.5} />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {teamTiers.map((t) => (
+                <div key={t.id} className="rounded-2xl bg-white border border-[#DCE1E8] p-6 flex flex-col">
+                  <p className="font-odyssey-display font-medium text-[18px] leading-[26px]">{t.name}</p>
+                  <p className="text-sm leading-[22px] text-[#45546A] mt-1">{t.description}</p>
+                  <div className="flex items-baseline gap-1 mt-4">
+                    <span className="font-odyssey-display font-bold text-[34px] leading-[42px]">₱{Number(t.monthly_price).toLocaleString()}</span>
+                    <span className="text-sm text-[#5F6A7C]">/month</span>
+                  </div>
+                  <div className="mt-4 mb-6 flex-1 space-y-2 text-sm leading-[22px] text-[#45546A]">
+                    <p className="flex items-start gap-2">
+                      <Users className="w-4 h-4 mt-[3px] shrink-0 text-[#152839]" />
+                      <span><strong className="font-semibold text-[#152839]">{t.included_staff} staff</strong> included</span>
+                    </p>
+                    {t.extra_staff_price != null && (
+                      <p className="flex items-start gap-2">
+                        <Plus className="w-4 h-4 mt-[3px] shrink-0 text-[#152839]" />
+                        <span><strong className="font-semibold text-[#152839]">₱{Number(t.extra_staff_price).toLocaleString()}</strong> per additional staff / month</span>
+                      </p>
+                    )}
+                  </div>
+                  <a
+                    href={`mailto:${ODYSSEY_LINKS.helloEmail}?subject=${encodeURIComponent(`Time & Attendance: ${t.name}`)}`}
+                    className="h-11 rounded-lg bg-[#152839] text-[#F9F8F3] font-semibold text-[15px] inline-flex items-center justify-center hover:bg-[#1f3a52] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6F07] focus-visible:ring-offset-2"
+                  >
+                    Ask about {t.name}
+                  </a>
+                </div>
+              ))}
+            </div>
           </div>
           )}
         </div>
